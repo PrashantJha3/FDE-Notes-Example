@@ -4,7 +4,6 @@ from task_tracker import calculate_progress
 
 
 # Positive test cases
-
 @pytest.mark.parametrize("completed,total,expected", [
     (5, 10, 50),
     (10, 10, 100),
@@ -16,7 +15,6 @@ def test_valid_progress(completed, total, expected):
 
 
 # Negative test cases
-
 @pytest.mark.parametrize("completed,total", [
     (0, 0),
     (-1, 10),
