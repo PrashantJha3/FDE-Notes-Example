@@ -1,0 +1,402 @@
+Day 2 — Python OOP, CRUD and Exception Handling
+ Duration: 120 minutes
+
+ Approach: 30% theory, 70% practical
+
+ Objective: Build a reusable task management service
+
+ Difficulty: Beginner to intermediate Python
+
+
+1. Today's learning topics
+Topic	Time
+Python classes and objects	15 min
+Constructors and instance variables	10 min
+Type hints and dictionaries	10 min
+CRUD operations	35 min
+Exception handling	10 min
+Automated testing	25 min
+Documentation and Git commit	15 min
+Total	120 min
+2. Python OOP fundamentals
+Since you already know JavaScript and TypeScript, compare the following implementations.
+
+TypeScript:
+class Task {
+  constructor(
+    public id: number,
+    public title: string,
+    public completed: boolean = false
+  ) {}
+}
+
+const task = new Task(1, "Learn Python");
+
+
+Python:
+class Task:
+    def __init__(self, id: int, title: str):
+        self.id = id
+        self.title = title
+        self.completed = False
+
+task = Task(1, "Learn Python")
+
+print(task.title)
+
+
+TypeScript	Python
+constructor()	__init__()
+this	self
+string	str
+number	int or float
+boolean	bool
+null	None
+Array	list
+Map	dict (similar key-value use)
+throw new Error()	raise ValueError()
+Python type hints help developers and static analysis tools but are not automatically enforced at runtime.
+3. Project architecture
+We will extend your existing project without removing yesterday's implementation.
+ FDE-Notes-Example/
+
+task_tracker.py
+Day 1
+test_task_tracker.py
+Day 1
+models.py
+New
+task_service.py
+New
+test_task_service.py
+New
+main.py
+New
+requirements.txt
+Existing
+README.md
+Update
+.gitignore
+Existing
+
+Application flow
+This separation of responsibilities will help when we migrate the application to FastAPI and PostgreSQL.
+4. Create models.py
+Python provides a dataclass decorator that automatically generates constructors and other useful methods.
+
+from dataclasses import dataclass
+
+
+@dataclass
+class Task:
+    id: int
+    title: str
+    completed: bool = False
+
+
+
+Without @dataclass, you would need to manually write the __init__() method.
+5. Create task_service.py
+Implement CRUD operations.
+
+CRUD stands for Create, Read, Update and Delete.
+
+from models import Task
+from task_tracker import calculate_progress
+
+
+class TaskService:
+
+    def __init__(self):
+        self.tasks: dict[int, Task] = {}
+        self.next_id = 1
+
+    # CREATE
+    def create_task(self, title: str) -> Task:
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError("Task title cannot be empty")
+
+        task = Task(
+            id=self.next_id,
+            title=title.strip()
+        )
+
+        self.tasks[task.id] = task
+        self.next_id += 1
+
+        return task
+
+    # READ ALL
+    def get_all_tasks(self) -> list[Task]:
+        return list(self.tasks.values())
+
+    # READ SINGLE
+    def get_task(self, task_id: int) -> Task:
+        if task_id not in self.tasks:
+            raise KeyError("Task not found")
+
+        return self.tasks[task_id]
+
+    # UPDATE
+    def update_task(self, task_id: int, title: str) -> Task:
+        task = self.get_task(task_id)
+
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError("Task title cannot be empty")
+
+        task.title = title.strip()
+
+        return task
+
+    # COMPLETE
+    def complete_task(self, task_id: int) -> Task:
+        task = self.get_task(task_id)
+        task.completed = True
+
+        return task
+
+    # DELETE
+    def delete_task(self, task_id: int) -> bool:
+        self.get_task(task_id)
+        del self.tasks[task_id]
+
+        return True
+
+    # PROGRESS
+    def get_progress(self) -> float:
+        total = len(self.tasks)
+
+        if total == 0:
+            return 0.0
+
+        completed = sum(
+            task.completed
+            for task in self.tasks.values()
+        )
+
+        return calculate_progress(completed, total)
+
+
+
+Important concepts used
+Code	Purpose
+self.tasks	In-memory storage
+self.next_id	Unique sequential identifier
+dict[int, Task]	Type-hinted dictionary
+title.strip()	Remove unnecessary whitespace
+raise ValueError()	Handle invalid input
+raise KeyError()	Handle missing task
+sum()	Count completed tasks
+del	Remove an item from storage
+Notice how we reuse yesterday's calculate_progress() function rather than duplicating the implementation.
+6. Create main.py
+This is the entry point of your application.
+
+from task_service import TaskService
+
+
+def main():
+    service = TaskService()
+
+    task1 = service.create_task("Learn Python")
+    task2 = service.create_task("Learn FastAPI")
+    task3 = service.create_task("Learn Generative AI")
+
+    service.complete_task(task1.id)
+
+    print("All Tasks:")
+
+    for task in service.get_all_tasks():
+        status = "Completed" if task.completed else "Pending"
+
+        print(f"{task.id}. {task.title} - {status}")
+
+    print(f"\nProgress: {service.get_progress()}%")
+
+    service.update_task(task2.id, "Master FastAPI")
+
+    service.delete_task(task3.id)
+
+    print("\nUpdated Tasks:")
+
+    for task in service.get_all_tasks():
+        print(task)
+
+    print(f"\nProgress: {service.get_progress()}%")
+
+
+if __name__ == "__main__":
+    main()
+
+
+
+Run the application:
+python main.py
+
+
+Expected output:
+All Tasks:1. Learn Python - Completed
+2. Learn FastAPI - Pending
+3. Learn Generative AI - Pending
+Progress: 33.33%Updated Tasks:
+Task(id=1, title='Learn Python', completed=True)
+Task(id=2, title='Master FastAPI', completed=False)Progress: 50.0%
+
+7. Create positive and negative tests
+Create test_task_service.py.
+
+import pytest
+from task_service import TaskService
+
+
+@pytest.fixture
+def service():
+    return TaskService()
+
+
+# POSITIVE TESTS
+
+def test_create_task(service):
+    task = service.create_task("Learn Python")
+
+    assert task.id == 1
+    assert task.title == "Learn Python"
+    assert task.completed is False
+
+
+def test_get_all_tasks(service):
+    service.create_task("Python")
+    service.create_task("FastAPI")
+
+    assert len(service.get_all_tasks()) == 2
+
+
+def test_get_task(service):
+    task = service.create_task("Python")
+
+    assert service.get_task(task.id) == task
+
+
+def test_update_task(service):
+    task = service.create_task("Python")
+    updated = service.update_task(task.id, "Advanced Python")
+
+    assert updated.title == "Advanced Python"
+
+
+def test_complete_task(service):
+    task = service.create_task("Python")
+    service.complete_task(task.id)
+
+    assert task.completed is True
+
+
+def test_delete_task(service):
+    task = service.create_task("Python")
+    service.delete_task(task.id)
+
+    assert len(service.get_all_tasks()) == 0
+
+
+def test_progress(service):
+    task = service.create_task("Python")
+    service.create_task("FastAPI")
+
+    service.complete_task(task.id)
+
+    assert service.get_progress() == 50.0
+
+
+# NEGATIVE TESTS
+
+@pytest.mark.parametrize("title", ["", "   ", None, 123])
+def test_invalid_title(service, title):
+    with pytest.raises(ValueError):
+        service.create_task(title)
+
+
+def test_get_nonexistent_task(service):
+    with pytest.raises(KeyError):
+        service.get_task(999)
+
+
+def test_delete_nonexistent_task(service):
+    with pytest.raises(KeyError):
+        service.delete_task(999)
+
+
+def test_complete_nonexistent_task(service):
+    with pytest.raises(KeyError):
+        service.complete_task(999)
+
+
+def test_invalid_update(service):
+    task = service.create_task("Python")
+
+    with pytest.raises(ValueError):
+        service.update_task(task.id, "")
+
+
+# EDGE CASES
+
+def test_empty_task_list(service):
+    assert service.get_all_tasks() == []
+
+
+def test_empty_progress(service):
+    assert service.get_progress() == 0.0
+
+
+def test_unique_ids(service):
+    task1 = service.create_task("Python")
+    task2 = service.create_task("FastAPI")
+
+    assert task1.id != task2.id
+
+
+def test_complete_task_twice(service):
+    task = service.create_task("Python")
+
+    service.complete_task(task.id)
+    service.complete_task(task.id)
+
+    assert service.get_progress() == 100.0
+
+
+
+What is @pytest.fixture?
+A fixture provides reusable test setup. Here, every test receives a fresh TaskService instance, preventing one test from affecting another.
+
+Run all tests:
+python -m pytest -v -p no:dash
+
+
+Expected test results — assuming yesterday's eight tests remain unchanged8
+Day 1 tests
+
+19
+Day 2 tests
+
+
+27 tests expected to pass
+
+
+8. Understand the time complexity
+Operation	Time complexity
+Create task	O(1) average
+Get task by ID	O(1) average
+Update task	O(1) average
+Delete task	O(1) average
+Get all tasks	O(n)
+Calculate progress	O(n)
+Dictionary storage provides efficient lookup by task ID. The complexity estimates assume bounded title lengths.
+9. Explain today's technical trade-offs
+Add these technical decisions to your README.
+Decision	Benefit	Limitation
+Dictionary instead of list	Fast ID-based lookup	Additional memory overhead
+In-memory storage	Simple and fast	Data lost after restart
+Dataclass	Less boilerplate	No automatic runtime validation
+Sequential IDs	Easy implementation	Not suitable for distributed ID generation
+Service layer	Reusable business logic	Additional abstraction
+Pytest fixtures	Test isolation	Additional setup concepts
+An important FDE skill is recognizing when these limitations become business problems. For example, if a customer requires persistent data and concurrent access, this in-memory implementation is insufficient.
